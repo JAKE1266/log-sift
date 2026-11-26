@@ -1,5 +1,9 @@
 # log-sift
 
+[![CI](https://github.com/JAKE1266/log-sift/actions/workflows/ci.yml/badge.svg)](https://github.com/JAKE1266/log-sift/actions/workflows/ci.yml)
+
+> 源码：<https://github.com/JAKE1266/log-sift> · 安装：`npm i github:JAKE1266/log-sift`（或直接克隆运行）
+
 零依赖**日志过滤/高亮工具**:流式逐行读取大文件(内存恒定)、正则/级别/时间范围组合过滤、级别分布与高频词统计、tail 跟随。CLI 与本地 Web UI 双入口。纯 Node.js(≥18)。
 
 > Web UI 只接受**粘贴的文本**,不提供任意文件路径读取——本地文件场景走 CLI。
