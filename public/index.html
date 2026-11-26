@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>log-sift</title>
+  <style>
+    :root{
+      --bg:#0a0b0f; --bg2:#12141a; --card:#151821; --card2:#1b1f2a;
+      --line:#252a36; --line2:#323847;
+      --fg:#e8eaf0; --dim:#8b93a7; --dimmer:#5d6478;
+      --accent:#6366f1; --ok:#22c55e; --err:#ef4444; --warn:#f59e0b;
+      --r:14px;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{background:var(--bg);color:var(--fg);font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh}
+    header{border-bottom:1px solid var(--line);padding:14px 24px;display:flex;gap:12px;align-items:center}
+    .logo{font-size:16px;font-weight:700}
+    .sub{font-size:12px;color:var(--dimmer)}
+    .layout{max-width:1300px;margin:0 auto;padding:20px;display:flex;flex-direction:column;gap:14px}
+    .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+    .card-h{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--dimmer);margin-bottom:10px}
+    textarea{width:100%;min-height:180px;background:var(--bg2);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:12px;font:12.5px/1.6 ui-monospace,monospace;resize:vertical}
+    textarea:focus{outline:none;border-color:var(--accent)}
+    .filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+    input,select{background:var(--bg2);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font:inherit}
+    input:focus,select:focus{outline:none;border-color:var(--accent)}
+    input.g{flex:1;min-width:200px}
+    input.t{width:170px;font-size:12.5px}
+    .sw{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--dim)}
+    .sw input{width:auto}
+    button{font:inherit;font-weight:600;cursor:pointer;border:0;border-radius:8px;padding:9px 18px;background:linear-gradient(135deg,var(--accent),#8b5cf6);color:#fff}
+    .badges{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+    .badge{font-size:12px;font-weight:700;padding:4px 12px;border-radius:20px}
+    .badge.ok{background:rgba(34,197,94,.15);color:var(--ok)}
+    .badge.lv{background:var(--card2);color:var(--dim)}
+    .badge.lv.ERROR{background:rgba(239,68,68,.15);color:var(--err)}
+    .badge.lv.WARN{background:rgba(245,158,11,.15);color:var(--warn)}
+    .badge.lv.INFO{background:rgba(99,102,241,.15);color:#a5b4fc}
+    .lines{font:12.5px/1.7 ui-monospace,monospace;white-space:pre-wrap;word-break:break-all;max-height:420px;overflow-y:auto}
+    .lines .no{color:var(--dimmer);margin-right:8px;display:inline-block;min-width:44px;text-align:right}
+    .lines mark{background:rgba(99,102,241,.4);color:var(--fg);border-radius:3px;padding:0 2px}
+    .lines .lvl-ERROR{color:var(--err)} .lines .lvl-WARN{color:var(--warn)} .lines .lvl-FATAL{color:var(--err);font-weight:700}
+    .kw{display:flex;gap:6px;flex-wrap:wrap}
+    .kw span{background:var(--card2);border:1px solid var(--line2);color:var(--dim);border-radius:14px;padding:2px 10px;font-size:11.5px}
+    .kw span b{color:var(--fg)}
+    .errbox{background:rgba(239,68,68,.12);border:1px solid var(--err);border-radius:9px;padding:10px 14px;color:var(--err);font-size:13px;display:none}
+    .empty{color:var(--dimmer);padding:26px;text-align:center}
+    .desc{font-size:11.5px;color:var(--dimmer);margin-top:8px}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">🔍 log-sift</div>
+    <span class="sub">零依赖日志过滤/高亮 · 全部在本地完成</span>
+  </header>
+
+  <div class="layout">
+    <div class="card">
+      <div class="card-h">日志内容(粘贴,不落盘)</div>
+      <textarea id="content" placeholder="粘贴日志文本…">2026-11-21 08:00:01 INFO server started on :8790
+2026-11-21 08:00:02 DEBUG cache warm 12 items
+2026-11-21 08:01:00 WARN disk usage 91%
+2026-11-21 08:02:30 ERROR db connection refused
+2026-11-21 09:00:00 INFO heartbeat ok</textarea>
+      <div class="filters">
+        <input class="g" id="fGrep" placeholder="过滤词(或勾选正则后填正则)">
+        <input id="fRegex" type="checkbox" class="sw"><label for="fRegex">正则</label>
+        <select id="fLevel">
+          <option value="">级别:全部</option>
+          <option value="INFO">INFO</option>
+          <option value="WARN">WARN</option>
+          <option value="ERROR">ERROR</option>
+          <option value=">=WARN">≥ WARN</option>
+        </select>
+        <input class="t" id="fFrom" placeholder="起始 2026-11-21 08:00">
+        <input class="t" id="fTo" placeholder="截止 2026-11-21 09:00">
+        <label class="sw"><input type="checkbox" id="fInvert">反选</label>
+        <button id="goBtn">筛选</button>
+      </div>
+    </div>
+
+    <div class="card" id="resultCard" style="display:none">
+      <div class="badges" id="badges"></div>
+      <div class="lines" id="lines"></div>
+    </div>
+
+    <div class="card" id="kwCard" style="display:none">
+      <div class="card-h">高频词 Top 10</div>
+      <div class="kw" id="kwList"></div>
+    </div>
+
+    <div class="errbox" id="err"></div>
+  </div>
+
+  <script>
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+    const $ = (id) => document.getElementById(id)
+
+    function highlight(line, grep, regex) {
+      let out = esc(line)
+      if (grep) {
+        try {
+          const re = regex ? new RegExp(esc(grep), 'gi') : new RegExp(esc(grep).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi')
+          out = out.replace(re, (m) => `<mark>${m}</mark>`)
+        } catch {}
+      }
+      return out
+    }
+
+    async function run() {
+      const err = $('err')
+      err.style.display = 'none'
+      try {
+        const res = await fetch('/api/sift', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            content: $('content').value,
+            grep: $('fGrep').value.trim() || undefined,
+            regex: $('fRegex').checked,
+            level: $('fLevel').value || undefined,
+            from: $('fFrom').value.trim() || undefined,
+            to: $('fTo').value.trim() || undefined,
+            invert: $('fInvert').checked,
+            maxLines: 1000,
+          }),
+        })
+        const d = await res.json()
+        if (!res.ok) throw new Error(d.error ?? `HTTP ${res.status}`)
+        $('resultCard').style.display = 'block'
+        $('kwCard').style.display = d.keywords ? 'block' : 'none'
+        const badges = [`<span class="badge ok">匹配 ${d.matchedCount} / ${d.total}</span>`]
+        for (const [lv, n] of Object.entries(d.levelStats ?? {})) {
+          badges.push(`<span class="badge lv ${lv}">${lv} ×${n}</span>`)
+        }
+        if (d.describe?.length) badges.push(`<span class="badge lv">条件:${esc(d.describe.join(' 且 '))}</span>`)
+        if (d.stopped) badges.push('<span class="badge lv">已截断</span>')
+        $('badges').innerHTML = badges.join('')
+        const grep = $('fGrep').value.trim(), regex = $('fRegex').checked
+        $('lines').innerHTML = d.matched.map((m) => {
+          const marked = highlight(m.line, grep, regex)
+          return `<div><span class="no">${m.lineNo}</span><span class="lvl-${m.level}">${marked}</span></div>`
+        }).join('') || '<div class="empty">没有匹配的行</div>'
+        $('kwList').innerHTML = (d.keywords ?? []).map(([w, c]) => `<span><b>${esc(w)}</b> ×${c}</span>`).join('')
+      } catch (e) {
+        err.textContent = e.message
+        err.style.display = 'block'
+      }
+    }
+    $('goBtn').addEventListener('click', run)
+    run()
+  </script>
+</body>
+</html>
